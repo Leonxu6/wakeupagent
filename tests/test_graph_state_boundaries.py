@@ -182,3 +182,19 @@ def test_repair_normalizes_persisted_response_ids_and_logs_safe_text(monkeypatch
     assert repairs == []
     assert len(logs) == 1
     assert "\u200b" not in logs[0]
+
+
+def test_repair_normalizes_persisted_call_ids_without_mutating_history():
+    call = AIMessage(
+        content="",
+        tool_calls=[{"id": "call-1\u200b", "name": "observe_camera", "args": {}}],
+    )
+    response = ToolMessage(content="observation", tool_call_id="call-1")
+
+    ordered, repairs = graph._reorder_and_repair([call, response])
+
+    assert ordered[0] is not call
+    assert ordered[0].tool_calls[0]["id"] == "call-1"
+    assert ordered[1] is response
+    assert call.tool_calls[0]["id"] == "call-1\u200b"
+    assert repairs == []
