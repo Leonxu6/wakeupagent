@@ -89,6 +89,32 @@ class DailyResetTests(unittest.TestCase):
         self.assertIsInstance(result["messages"][0], RemoveMessage)
         self.assertEqual(result["messages"][0].id, "message-1")
 
+    @patch.object(graph.console, "print")
+    @patch.object(graph, "_save_daily_report", side_effect=OSError("private path"))
+    @patch.object(graph, "_generate_daily_report", return_value="recoverable summary")
+    def test_new_day_continues_and_preserves_messages_when_report_write_fails(
+        self, generate_report, save_report, print_log
+    ):
+        message = HumanMessage(content="previous observation", id="message-1")
+        state = {
+            "messages": [message],
+            "session_date": "2026-07-31",
+            "unhealthy_count": 2,
+        }
+
+        with patch.object(graph, "date", FixedDate):
+            result = graph.daily_reset_node(state)
+
+        generate_report.assert_called_once_with([message], "2026-07-31", state)
+        save_report.assert_called_once_with("recoverable summary", "2026-07-31")
+        self.assertEqual(result["session_date"], "2026-08-01")
+        self.assertEqual(result["conversation_summary"], "recoverable summary")
+        self.assertEqual(result["messages"], [])
+        self.assertEqual(result["unhealthy_count"], 0)
+        rendered = " ".join(str(call.args[0]) for call in print_log.call_args_list)
+        self.assertIn("OSError", rendered)
+        self.assertNotIn("private path", rendered)
+
     def test_observation_input_preserves_checkpointed_daily_state(self):
         result = _observation_state("reading", "12:00:00", True, False)
 

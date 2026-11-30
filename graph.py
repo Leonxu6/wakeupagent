@@ -275,9 +275,18 @@ def daily_reset_node(state: AgentState) -> dict:
     messages = _state_messages(state)
     console.print(f"{LOG_RESET} new day detected ({session_date} → {today}), generating report...")
     report_text = _generate_daily_report(messages, session_date, state)
-    _save_daily_report(report_text, session_date)
-    console.print(f"{LOG_RESET} report saved → {DAILY_REPORT_PATH}")
-    delete_ops = [RemoveMessage(id=m.id) for m in messages if hasattr(m, 'id') and m.id]
+    try:
+        _save_daily_report(report_text, session_date)
+    except Exception as exc:  # noqa: BLE001
+        # A full/read-only report target must not take the live supervisor offline.
+        # Keep raw messages so the unsaved history remains recoverable.
+        console.print(
+            f"{LOG_RESET} report save failed ({_safe_error_detail(exc)}); preserving messages"
+        )
+        delete_ops = []
+    else:
+        console.print(f"{LOG_RESET} report saved → {DAILY_REPORT_PATH}")
+        delete_ops = [RemoveMessage(id=m.id) for m in messages if hasattr(m, 'id') and m.id]
     return {
         "messages": delete_ops,
         "session_date": today,
