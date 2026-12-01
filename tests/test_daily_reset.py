@@ -115,6 +115,33 @@ class DailyResetTests(unittest.TestCase):
         self.assertIn("OSError", rendered)
         self.assertNotIn("private path", rendered)
 
+    @patch.object(graph.console, "print")
+    @patch.object(graph, "_save_daily_report")
+    @patch.object(graph, "_get_llm_plain", side_effect=TimeoutError("private endpoint"))
+    def test_new_day_preserves_messages_when_report_generation_fails(
+        self, get_llm, save_report, print_log
+    ):
+        message = HumanMessage(content="previous observation", id="message-1")
+        state = {
+            "messages": [message],
+            "session_date": "2026-07-31",
+            "unhealthy_count": 2,
+            "conversation_summary": "last usable summary",
+        }
+
+        with patch.object(graph, "date", FixedDate):
+            result = graph.daily_reset_node(state)
+
+        fallback = graph._failed_daily_report("2026-07-31", 2)
+        save_report.assert_called_once_with(fallback, "2026-07-31")
+        self.assertEqual(result["messages"], [])
+        self.assertNotIn("conversation_summary", result)
+        self.assertEqual(result["session_date"], "2026-08-01")
+        self.assertEqual(result["unhealthy_count"], 0)
+        rendered = " ".join(str(call.args[0]) for call in print_log.call_args_list)
+        self.assertIn("TimeoutError", rendered)
+        self.assertNotIn("private endpoint", rendered)
+
     def test_observation_input_preserves_checkpointed_daily_state(self):
         result = _observation_state("reading", "12:00:00", True, False)
 

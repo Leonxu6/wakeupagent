@@ -275,6 +275,10 @@ def daily_reset_node(state: AgentState) -> dict:
     messages = _state_messages(state)
     console.print(f"{LOG_RESET} new day detected ({session_date} → {today}), generating report...")
     report_text = _generate_daily_report(messages, session_date, state)
+    generation_failed = report_text == _failed_daily_report(
+        session_date,
+        _state_counter(state, "unhealthy_count"),
+    )
     try:
         _save_daily_report(report_text, session_date)
     except Exception as exc:  # noqa: BLE001
@@ -286,15 +290,27 @@ def daily_reset_node(state: AgentState) -> dict:
         delete_ops = []
     else:
         console.print(f"{LOG_RESET} report saved → {DAILY_REPORT_PATH}")
-        delete_ops = [RemoveMessage(id=m.id) for m in messages if hasattr(m, 'id') and m.id]
-    return {
+        delete_ops = (
+            []
+            if generation_failed
+            else [RemoveMessage(id=m.id) for m in messages if hasattr(m, 'id') and m.id]
+        )
+        if generation_failed:
+            console.print(f"{LOG_RESET} preserving messages after report generation failure")
+    updates = {
         "messages": delete_ops,
         "session_date": today,
         "unhealthy_count": 0,
         "consecutive_healthy": 0,
         "react_iterations": 0,
-        "conversation_summary": report_text,
     }
+    if not generation_failed:
+        updates["conversation_summary"] = report_text
+    return updates
+
+
+def _failed_daily_report(date_str: str, unhealthy: int) -> str:
+    return f"{date_str}: 检测到 {unhealthy} 次需要重新聚焦的时刻，报告生成失败。"
 
 
 def _generate_daily_report(messages: list[BaseMessage], date_str: str, state: AgentState) -> str:
@@ -316,7 +332,7 @@ def _generate_daily_report(messages: list[BaseMessage], date_str: str, state: Ag
         raise ValueError("daily report model response contained no usable text")
     except Exception as exc:  # noqa: BLE001
         console.print(f"{LOG_RESET} report generation failed ({_safe_error_detail(exc)})")
-        return f"{date_str}: 检测到 {unhealthy} 次需要重新聚焦的时刻，报告生成失败。"
+        return _failed_daily_report(date_str, unhealthy)
 
 
 def _save_daily_report(report: str, date_str: str):
