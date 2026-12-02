@@ -84,6 +84,19 @@ def _is_shutdown_runtime_error(exc: RuntimeError) -> bool:
     return "cannot schedule new futures after" in message and "shutdown" in message
 
 
+def _record_stream_update(update: object, history: ContextHistory) -> None:
+    """Record one valid graph update while tolerating unrelated stream events."""
+    if not isinstance(update, dict):
+        return
+    for node_output in update.values():
+        if not isinstance(node_output, dict):
+            continue
+        if node_output.get("conversation_summary"):
+            history.set_summary(node_output["conversation_summary"])
+        for text in _ai_message_texts(node_output):
+            history.add_decision(text)
+
+
 def run_perception_mode():
     from perception import run_perception_loop
     from graph import build_graph
@@ -94,13 +107,7 @@ def run_perception_mode():
     def _stream_graph(state: dict):
         try:
             for update in graph.stream(state, config=_THREAD_CONFIG, stream_mode="updates"):
-                for node_output in update.values():
-                    if not isinstance(node_output, dict):
-                        continue
-                    if node_output.get("conversation_summary"):
-                        history.set_summary(node_output["conversation_summary"])
-                    for text in _ai_message_texts(node_output):
-                        history.add_decision(text)
+                _record_stream_update(update, history)
         except RuntimeError as exc:
             if not _is_shutdown_runtime_error(exc):
                 console.print(f"[red]stream runtime error: {_log_error(exc)}[/red]")
