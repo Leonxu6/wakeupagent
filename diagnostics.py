@@ -103,6 +103,8 @@ def _model_check(name: str, path: Path) -> Check:
         opened = os.fstat(fd)
         if not stat.S_ISREG(opened.st_mode):
             return Check(name, False, f"not a file: {path}")
+        if (opened.st_dev, opened.st_ino) != (metadata.st_dev, metadata.st_ino):
+            return Check(name, False, f"model file changed while checking: {path}")
         if opened.st_size == 0:
             return Check(name, False, f"empty model file: {path}")
         if opened.st_size > MAX_MODEL_ASSET_BYTES:
