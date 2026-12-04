@@ -24,6 +24,7 @@ _MAX_OBSERVATION_INPUT_CHARS = 20_000
 _BROWSER_OPEN_TIMEOUT_SEC = 10
 _WECHAT_AUTOMATION_TIMEOUT_SEC = 20
 _WECHAT_PROCESS_TIMEOUT_SEC = 30
+_WECHAT_UNKNOWN_DELIVERY = "Error: 微信发送状态未知；请先核对聊天记录，勿自动重试"
 _BIDI_CONTROLS = {
     "\u061c", "\u200e", "\u200f", "\u202a", "\u202b", "\u202c", "\u202d", "\u202e",
     "\u2066", "\u2067", "\u2068", "\u2069",
@@ -224,12 +225,12 @@ def send_wechat_shame_message(target: str, message: str) -> str:
             check=False,
         )
         if result.returncode != 0:
-            return "Error: 微信自动化执行失败"
+            return _WECHAT_UNKNOWN_DELIVERY
         return "消息发送完成"
     except FileNotFoundError:
         return "Error: osascript 命令不存在（仅支持 macOS）"
     except subprocess.TimeoutExpired:
-        return "Error: 微信操作超时"
+        return _WECHAT_UNKNOWN_DELIVERY
     except Exception:  # noqa: BLE001
         return "Error: 微信自动化执行失败"
 

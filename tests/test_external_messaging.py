@@ -78,7 +78,19 @@ class ExternalMessagingTests(unittest.TestCase):
         with patch.dict(os.environ, {"WAKEUP_ALLOW_EXTERNAL_MESSAGING": "true"}, clear=True), \
              patch("config.WECHAT_CONTACTS", {"mentor": "Private Real Contact"}):
             result = send_wechat_shame_message.invoke({"target": "mentor", "message": "Please check in"})
-        self.assertEqual(result, "Error: 微信自动化执行失败")
+        self.assertEqual(result, "Error: 微信发送状态未知；请先核对聊天记录，勿自动重试")
+        self.assertNotIn("Private Real Contact", result)
+        self.assertNotIn("Please check in", result)
+
+    @patch("tools.subprocess.run")
+    def test_timeout_warns_against_duplicate_delivery(self, run):
+        run.side_effect = subprocess.TimeoutExpired(["osascript"], 30)
+        with patch.dict(os.environ, {"WAKEUP_ALLOW_EXTERNAL_MESSAGING": "true"}, clear=True), \
+             patch("config.WECHAT_CONTACTS", {"mentor": "Private Real Contact"}):
+            result = send_wechat_shame_message.invoke({"target": "mentor", "message": "Please check in"})
+
+        self.assertIn("状态未知", result)
+        self.assertIn("勿自动重试", result)
         self.assertNotIn("Private Real Contact", result)
         self.assertNotIn("Please check in", result)
 
