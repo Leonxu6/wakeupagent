@@ -94,6 +94,16 @@ def test_clean_text_normalizes_controls_and_bounds_output():
     assert "\u202e" not in text
 
 
+def test_clean_text_strips_hidden_unicode_and_c1_controls():
+    text = perception._clean_text(
+        "person\u200dreading\u0085notes" + chr(0xD800),
+        field="camera description",
+        limit=100,
+    )
+
+    assert text == "personreading notes"
+
+
 @pytest.mark.parametrize("limit", [True, 0, -1, 1.5, "10", 2001])
 def test_clean_text_rejects_invalid_limits(limit):
     with pytest.raises(ValueError, match="text limit"):

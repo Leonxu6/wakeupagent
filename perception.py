@@ -9,6 +9,7 @@ import stat
 import tempfile
 import time
 import threading
+import unicodedata
 from datetime import datetime
 from pathlib import Path
 
@@ -58,7 +59,6 @@ _MAX_CONTEXT_CHARS = 2000
 _MAX_TEXT_INPUT_CHARS = 20_000
 _MAX_CLASSIFIER_RESPONSE_CHARS = 100
 _MAX_MODEL_ASSET_BYTES = MAX_MODEL_ASSET_BYTES
-_BIDI_CONTROLS = {chr(code) for code in (0x202A, 0x202B, 0x202C, 0x202D, 0x202E, 0x2066, 0x2067, 0x2068, 0x2069)}
 
 
 def _read_runtime_model_asset(path: Path) -> bytes:
@@ -138,7 +138,11 @@ def _clean_text(value: object, *, field: str, limit: int) -> str:
     if limit > _MAX_CONTEXT_CHARS:
         raise ValueError(f"text limit must be at most {_MAX_CONTEXT_CHARS}")
     text = " ".join(value[:_MAX_TEXT_INPUT_CHARS].split())
-    text = "".join(ch for ch in text if ch not in _BIDI_CONTROLS and ord(ch) >= 32 and ord(ch) != 127).strip()
+    text = "".join(
+        ch
+        for ch in text
+        if unicodedata.category(ch) not in {"Cc", "Cf", "Cs", "Zl", "Zp"}
+    ).strip()
     if not text:
         raise ValueError(f"{field} must not be empty")
     if len(text) > limit:
