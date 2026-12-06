@@ -69,6 +69,28 @@ _CHECKPOINT_LOCK_TIMEOUT_SEC = 30.0
 _KNOWN_TOOL_NAMES = frozenset(tool.name for tool in ALL_TOOLS)
 
 
+def _persistence_path(path: Path, *, field: str) -> Path:
+    """Return an absolute path after rejecting symbolic links in existing parents."""
+    try:
+        absolute = Path(os.path.abspath(path))
+    except (OSError, TypeError, ValueError) as exc:
+        raise ValueError(f"{field} path is invalid") from exc
+    current = Path(absolute.anchor)
+    for part in absolute.parts[1:-1]:
+        current /= part
+        try:
+            metadata = current.lstat()
+        except FileNotFoundError:
+            break
+        except OSError as exc:
+            raise ValueError(f"{field} parent metadata is unreadable") from exc
+        if stat.S_ISLNK(metadata.st_mode):
+            raise ValueError(f"{field} parent must not be a symbolic link")
+        if not stat.S_ISDIR(metadata.st_mode):
+            raise ValueError(f"{field} parent must be a directory")
+    return absolute
+
+
 def _safe_error_detail(exc: object) -> str:
     """Return a bounded error class label without backend message contents."""
     name = exc.__class__.__name__ if isinstance(exc, BaseException) else "Error"
@@ -349,8 +371,9 @@ def _save_daily_report(report: str, date_str: str):
     if len(payload) > _REPORT_ENTRY_MAX_BYTES:
         raise ValueError("daily report entry is too large")
 
-    path = Path(DAILY_REPORT_PATH)
+    path = _persistence_path(Path(DAILY_REPORT_PATH), field="daily report")
     path.parent.mkdir(parents=True, exist_ok=True)
+    path = _persistence_path(path, field="daily report")
     flags = os.O_RDWR | os.O_CREAT | os.O_APPEND
     if hasattr(os, "O_NONBLOCK"):
         flags |= os.O_NONBLOCK
@@ -677,6 +700,7 @@ def _tighten_checkpoint_permissions(path: Path) -> tuple[int, int]:
 
 def _connect_checkpoint(path: Path):
     """Open one bounded SQLite connection and revalidate its filesystem target."""
+    path = _persistence_path(path, field="checkpoint")
     initial_identity = _validate_checkpoint_target(path)
     conn = sqlite3.connect(
         path,

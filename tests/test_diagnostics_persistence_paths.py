@@ -49,6 +49,22 @@ def test_checkpoint_persistence_check_rejects_symlink_target(tmp_path):
     assert "symbolic link" in check.detail
 
 
+def test_persistence_check_rejects_symlinked_parent_directory(tmp_path):
+    target = tmp_path / "outside"
+    target.mkdir()
+    link = tmp_path / "state"
+    link.symlink_to(target, target_is_directory=True)
+
+    check = _persistence_parent_check(
+        "checkpoint-dir",
+        link / "agent.db",
+        reject_symlink_target=True,
+    )
+
+    assert not check.ok
+    assert "parent must not be a symbolic link" in check.detail
+
+
 def test_report_persistence_check_rejects_hardlink_target(tmp_path):
     target = tmp_path / "private.md"
     target.write_text("existing", encoding="utf-8")

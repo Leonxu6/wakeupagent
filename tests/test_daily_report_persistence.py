@@ -159,6 +159,19 @@ def test_daily_report_refuses_symlink_targets(tmp_path, monkeypatch):
     assert target.read_text(encoding="utf-8") == "unchanged"
 
 
+def test_daily_report_refuses_symlinked_parent_directories(tmp_path, monkeypatch):
+    target = tmp_path / "outside"
+    target.mkdir()
+    link = tmp_path / "reports"
+    link.symlink_to(target, target_is_directory=True)
+    monkeypatch.setattr(graph, "DAILY_REPORT_PATH", str(link / "daily.md"))
+
+    with pytest.raises(ValueError, match="parent must not be a symbolic link"):
+        graph._save_daily_report("report", "2026-10-03")
+
+    assert not (target / "daily.md").exists()
+
+
 def test_daily_report_refuses_hardlink_targets(tmp_path, monkeypatch):
     target = tmp_path / "private.md"
     target.write_text("unchanged", encoding="utf-8")

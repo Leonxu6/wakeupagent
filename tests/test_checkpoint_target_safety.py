@@ -25,6 +25,18 @@ def test_checkpoint_target_rejects_symbolic_links(tmp_path):
         graph._validate_checkpoint_target(link)
 
 
+def test_checkpoint_connection_rejects_symlinked_parent_directories(tmp_path):
+    target = tmp_path / "outside"
+    target.mkdir()
+    link = tmp_path / "state"
+    link.symlink_to(target, target_is_directory=True)
+
+    with pytest.raises(ValueError, match="parent must not be a symbolic link"):
+        graph._connect_checkpoint(link / "agent.db")
+
+    assert not (target / "agent.db").exists()
+
+
 def test_checkpoint_target_rejects_hard_links(tmp_path):
     target = tmp_path / "shared.db"
     target.write_bytes(b"")

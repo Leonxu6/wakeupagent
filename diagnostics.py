@@ -184,6 +184,19 @@ def _persistence_parent_check(
         path = Path(text).expanduser()
         if not path.name:
             return Check(name, False, "configured path must name a persistence file")
+        absolute = Path(os.path.abspath(path))
+        current = Path(absolute.anchor)
+        for part in absolute.parts[1:-1]:
+            current /= part
+            try:
+                parent_metadata = current.lstat()
+            except FileNotFoundError:
+                break
+            if stat.S_ISLNK(parent_metadata.st_mode):
+                return Check(name, False, "configured path parent must not be a symbolic link")
+            if not stat.S_ISDIR(parent_metadata.st_mode):
+                return Check(name, False, "configured path parent must be a directory")
+        path = absolute
         if reject_symlink_target or reject_hardlink_target:
             try:
                 metadata = path.lstat()
