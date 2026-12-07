@@ -1,7 +1,13 @@
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 
 import perception
+
+
+def _landmark(x=0.5, y=0.5, visibility=1.0):
+    return SimpleNamespace(x=x, y=y, visibility=visibility)
 
 
 def test_video_timestamps_use_elapsed_monotonic_time():
@@ -140,6 +146,39 @@ def test_wrap_text_rejects_invalid_budgets(max_chars):
 def test_fit_label_lines_marks_text_clipped_to_the_frame_budget():
     assert perception._fit_label_lines(["one", "two", "three"], 2) == ["one", "tw…"]
     assert perception._fit_label_lines(["one", "two"], 2) == ["one", "two"]
+
+
+def test_pose_geometry_ignores_nonfinite_landmarks():
+    landmarks = [
+        _landmark(x=float("nan")),
+        _landmark(y=float("inf")),
+        _landmark(x=0.25, y=0.5),
+    ]
+
+    assert perception._get_person_bbox(landmarks, 100, 200) == (30, 30, 70, 70)
+
+
+def test_pose_geometry_rejects_boxes_fully_outside_the_frame():
+    assert perception._get_person_bbox([_landmark(x=-2.0, y=-2.0)], 100, 100) is None
+
+
+def test_pose_confidence_discards_nonfinite_values_and_clamps_model_noise():
+    landmarks = [_landmark(visibility=float("nan")) for _ in range(25)]
+    landmarks[0] = _landmark(visibility=2.0)
+    landmarks[11] = _landmark(visibility=-1.0)
+
+    assert perception._pose_confidence(landmarks) == 0.5
+
+
+def test_hand_drawing_tolerates_partial_and_nonfinite_landmarks():
+    frame = np.zeros((100, 100, 3), dtype=np.uint8)
+
+    perception._draw_hand(
+        frame,
+        [_landmark(), _landmark(x=float("nan")), SimpleNamespace()],
+        "None",
+        "Right",
+    )
 
 
 @pytest.mark.parametrize("max_lines", [True, False, 0, -1, 1.5, "2"])

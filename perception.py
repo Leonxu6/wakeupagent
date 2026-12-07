@@ -272,21 +272,43 @@ _GESTURE_LABEL = {
 
 def _pose_confidence(landmarks: list) -> float:
     key_ids = {0, 11, 12, 23, 24}
-    vals = [lm.visibility for i, lm in enumerate(landmarks) if i in key_ids]
+    vals = []
+    for i, landmark in enumerate(landmarks):
+        if i not in key_ids:
+            continue
+        visibility = getattr(landmark, "visibility", None)
+        if isinstance(visibility, bool) or not isinstance(visibility, (int, float)):
+            continue
+        if math.isfinite(visibility):
+            vals.append(min(1.0, max(0.0, float(visibility))))
     return sum(vals) / len(vals) if vals else 0.0
 
 
 def _get_person_bbox(
     landmarks: list, frame_h: int, frame_w: int
 ) -> tuple[int, int, int, int] | None:
-    xs = [lm.x * frame_w for lm in landmarks if lm.visibility > MEDIAPIPE_CONFIDENCE]
-    ys = [lm.y * frame_h for lm in landmarks if lm.visibility > MEDIAPIPE_CONFIDENCE]
+    points = []
+    for landmark in landmarks:
+        visibility = getattr(landmark, "visibility", None)
+        x = getattr(landmark, "x", None)
+        y = getattr(landmark, "y", None)
+        values = (visibility, x, y)
+        if any(isinstance(value, bool) or not isinstance(value, (int, float)) for value in values):
+            continue
+        if not all(math.isfinite(value) for value in values):
+            continue
+        if visibility > MEDIAPIPE_CONFIDENCE:
+            points.append((x * frame_w, y * frame_h))
+    xs = [point[0] for point in points]
+    ys = [point[1] for point in points]
     if not xs:
         return None
     x1 = max(0, int(min(xs)) - PERSON_BOX_PADDING)
     y1 = max(0, int(min(ys)) - PERSON_BOX_PADDING)
-    x2 = min(frame_w, int(max(xs)) + PERSON_BOX_PADDING)
-    y2 = min(frame_h, int(max(ys)) + PERSON_BOX_PADDING)
+    x2 = max(0, min(frame_w, int(max(xs)) + PERSON_BOX_PADDING))
+    y2 = max(0, min(frame_h, int(max(ys)) + PERSON_BOX_PADDING))
+    if x2 <= x1 or y2 <= y1:
+        return None
     return x1, y1, x2, y2
 
 
@@ -362,18 +384,37 @@ def _draw_label(frame: np.ndarray, text: str, x: int, y: int, max_width: int = 3
 
 def _draw_hand(frame: np.ndarray, hand_landmarks: list, gesture: str, handedness: str) -> None:
     fh, fw = frame.shape[:2]
-    pts = [(int(lm.x * fw), int(lm.y * fh)) for lm in hand_landmarks]
+    pts: list[tuple[int, int] | None] = []
+    for landmark in hand_landmarks:
+        x = getattr(landmark, "x", None)
+        y = getattr(landmark, "y", None)
+        if (
+            isinstance(x, bool)
+            or isinstance(y, bool)
+            or not isinstance(x, (int, float))
+            or not isinstance(y, (int, float))
+            or not math.isfinite(x)
+            or not math.isfinite(y)
+        ):
+            pts.append(None)
+            continue
+        pts.append((int(x * fw), int(y * fh)))
     for a, b in _HAND_CONNECTIONS:
-        if 0 <= pts[a][0] < fw and 0 <= pts[a][1] < fh and \
-           0 <= pts[b][0] < fw and 0 <= pts[b][1] < fh:
-            cv2.line(frame, pts[a], pts[b], HAND_LINE_COLOR, 1, cv2.LINE_AA)
-    for i, (px, py) in enumerate(pts):
+        if a >= len(pts) or b >= len(pts) or pts[a] is None or pts[b] is None:
+            continue
+        pa, pb = pts[a], pts[b]
+        if 0 <= pa[0] < fw and 0 <= pa[1] < fh and 0 <= pb[0] < fw and 0 <= pb[1] < fh:
+            cv2.line(frame, pa, pb, HAND_LINE_COLOR, 1, cv2.LINE_AA)
+    for i, point in enumerate(pts):
+        if point is None:
+            continue
+        px, py = point
         if 0 <= px < fw and 0 <= py < fh:
             r = HAND_DOT_RADIUS + 2 if i in (4, 8, 12, 16, 20) else HAND_DOT_RADIUS
             cv2.circle(frame, (px, py), r, HAND_DOT_COLOR, -1, cv2.LINE_AA)
             cv2.circle(frame, (px, py), r, (0, 0, 0), 1, cv2.LINE_AA)
     label = _GESTURE_LABEL.get(gesture, gesture)
-    if label:
+    if label and pts and pts[0] is not None:
         wx, wy = pts[0]
         side = "L" if handedness == "Left" else "R"
         tag = f"[{side}] {label}"
