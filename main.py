@@ -35,6 +35,8 @@ def _single_line_text(value: object, *, limit: int) -> str:
 def _observation_state(text: str, ts: str, is_healthy: bool, should_escalate: bool) -> dict:
     if not isinstance(is_healthy, bool) or not isinstance(should_escalate, bool):
         raise ValueError("observation health flags must be boolean")
+    if is_healthy == should_escalate:
+        raise ValueError("observation health and escalation flags must be complementary")
     normalized_text = _single_line_text(text, limit=_MESSAGE_TEXT_LIMIT)
     normalized_ts = _single_line_text(ts, limit=_TIMESTAMP_TEXT_LIMIT)
     if not normalized_text:
