@@ -132,6 +132,21 @@ def _state_session_date(state: object) -> str:
     return value if parsed.isoformat() == value else ""
 
 
+def _state_observation_flags(state: object) -> tuple[bool, bool]:
+    """Return ``(valid, should_escalate)`` for new and legacy graph inputs."""
+    if not isinstance(state, dict):
+        return False, False
+    should_escalate = state.get("should_escalate")
+    if not isinstance(should_escalate, bool):
+        return False, False
+    if "healthy" not in state:
+        return True, should_escalate
+    healthy = state.get("healthy")
+    if not isinstance(healthy, bool) or healthy == should_escalate:
+        return False, False
+    return True, should_escalate
+
+
 def _tool_call_names(tool_calls: object) -> list[str]:
     """Validate the bounded tool-call envelope returned by the model."""
     if not isinstance(tool_calls, (list, tuple)):
@@ -429,11 +444,14 @@ def _save_daily_report(report: str, date_str: str):
 
 
 def perception_node(state: AgentState) -> dict:
+    valid_observation, should_escalate = _state_observation_flags(state)
+    if not valid_observation:
+        console.print(f"{LOG_PERCEPTION} rejected malformed observation health flags")
+        return {"should_escalate": False}
     vision_text = single_line_text(state.get("current_vision_text", ""), limit=_MAX_VISION_TEXT)
     timestamp = single_line_text(state.get("timestamp", ""), limit=_MAX_TIMESTAMP_TEXT)
     if not timestamp:
         timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    should_escalate = state.get("should_escalate") is True
     console.print(f"{LOG_PERCEPTION} t={timestamp} vision=\"{vision_text[:80]}\"")
     route = "escalate -> [B]" if should_escalate else "pass -> END"
     console.print(f"{LOG_PERCEPTION} cerebellum decision: {route}")
@@ -649,7 +667,8 @@ def _summarize_messages(messages: list[BaseMessage], state: AgentState) -> dict:
 
 
 def route_after_perception(state: AgentState) -> str:
-    return "decision" if state.get("should_escalate") is True else END
+    valid_observation, should_escalate = _state_observation_flags(state)
+    return "decision" if valid_observation and should_escalate else END
 
 
 def route_after_decision(state: AgentState) -> str:

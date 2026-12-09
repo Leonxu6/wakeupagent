@@ -34,7 +34,25 @@ def test_state_session_date_rejects_noncanonical_or_hostile_values():
 def test_routes_fail_closed_on_malformed_persisted_values():
     assert graph.route_after_perception({"should_escalate": "false"}) == END
     assert graph.route_after_perception({"should_escalate": True}) == "decision"
+    assert graph.route_after_perception({"healthy": True, "should_escalate": True}) == END
+    assert graph.route_after_perception({"healthy": False, "should_escalate": False}) == END
+    assert graph.route_after_perception({"healthy": "false", "should_escalate": True}) == END
     assert graph.route_after_decision({"messages": "corrupt"}) == END
+
+
+def test_perception_rejects_contradictory_health_flags_without_updating_metrics():
+    result = graph.perception_node(
+        {
+            "current_vision_text": "watching a movie",
+            "timestamp": "2026-12-09 17:00:00",
+            "healthy": True,
+            "should_escalate": True,
+            "unhealthy_count": 2,
+            "consecutive_healthy": 4,
+        }
+    )
+
+    assert result == {"should_escalate": False}
 
 
 def test_perception_normalizes_persisted_display_fields():
