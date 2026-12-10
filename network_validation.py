@@ -20,6 +20,8 @@ def decode_safe_url_path(path: object, *, field: str = "url") -> str:
         raise ValueError(f"{field} path must be text")
     if _INVALID_PERCENT_ESCAPE.search(path):
         raise ValueError(f"{field} path contains invalid percent encoding")
+    if "%2f" in path.lower():
+        raise ValueError(f"{field} path must not contain encoded slash separators")
     try:
         decoded = unquote(path, errors="strict")
     except UnicodeDecodeError as exc:

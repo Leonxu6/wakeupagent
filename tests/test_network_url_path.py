@@ -13,9 +13,9 @@ def test_decode_safe_url_path_rejects_malformed_percent_encoding(path):
         decode_safe_url_path(path)
 
 
-@pytest.mark.parametrize("path", ["/safe/%5Csecret", "/safe/%0Aheader"])
+@pytest.mark.parametrize("path", ["/safe/%5Csecret", "/safe/%0Aheader", "/safe%2Fadmin"])
 def test_decode_safe_url_path_rejects_encoded_controls_and_backslashes(path):
-    with pytest.raises(ValueError, match="unsafe encoded characters"):
+    with pytest.raises(ValueError, match="unsafe encoded characters|encoded slash"):
         decode_safe_url_path(path)
 
 

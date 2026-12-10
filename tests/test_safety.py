@@ -84,6 +84,7 @@ class UrlValidationTests(unittest.TestCase):
             "https://example.com/a%5Cb",
             "https://example.com/a/%2e%2e/b",
             "https://example.com/a%0Ab",
+            "https://example.com/api%2Fadmin",
         )
         for url in invalid:
             with self.subTest(url=url), self.assertRaises(ValueError):

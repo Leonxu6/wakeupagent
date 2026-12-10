@@ -223,8 +223,6 @@ def env_http_url(name: str, default: str) -> str:
     if parsed.netloc.endswith(":") or port == 0:
         raise ValueError(f"{name} must use a valid non-zero port when a port is present")
     decoded_path = decode_safe_url_path(parsed.path, field=name)
-    if "%2f" in parsed.path.lower():
-        raise ValueError(f"{name} path must not contain encoded slash separators")
     if any(segment in {".", ".."} for segment in decoded_path.split("/")):
         raise ValueError(f"{name} path must not contain dot segments")
     return value.rstrip("/")
