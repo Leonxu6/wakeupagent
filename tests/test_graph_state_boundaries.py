@@ -13,6 +13,13 @@ def test_state_counter_resets_malformed_persisted_values():
     assert graph._state_counter({"react_iterations": 3}, "react_iterations") == 3
 
 
+def test_state_counter_increment_saturates_at_persisted_contract_limit():
+    maximum = graph._MAX_STATE_COUNTER
+    assert graph._increment_state_counter({"unhealthy_count": maximum - 1}, "unhealthy_count") == maximum
+    assert graph._increment_state_counter({"unhealthy_count": maximum}, "unhealthy_count") == maximum
+    assert graph._increment_state_counter({"unhealthy_count": "corrupt"}, "unhealthy_count") == 1
+
+
 def test_state_messages_recovers_only_valid_bounded_messages():
     first = HumanMessage(content="hello")
     last = AIMessage(content="world")

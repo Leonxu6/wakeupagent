@@ -107,6 +107,12 @@ def _state_counter(state: object, field: str, *, maximum: int = _MAX_STATE_COUNT
     return value
 
 
+def _increment_state_counter(state: object, field: str, *, maximum: int = _MAX_STATE_COUNTER) -> int:
+    """Increment one counter without persisting a value its reader will reject later."""
+    current = _state_counter(state, field, maximum=maximum)
+    return min(current + 1, maximum)
+
+
 def _state_messages(state: object) -> list[BaseMessage]:
     """Recover a bounded sequence of valid LangChain messages from persisted state."""
     if not isinstance(state, dict):
@@ -462,10 +468,10 @@ def perception_node(state: AgentState) -> dict:
     ]
     updates = {"timestamp": timestamp, "messages": [HumanMessage(content="\n".join(parts))]}
     if should_escalate:
-        updates["unhealthy_count"] = _state_counter(state, "unhealthy_count") + 1
+        updates["unhealthy_count"] = _increment_state_counter(state, "unhealthy_count")
         updates["consecutive_healthy"] = 0
     else:
-        updates["consecutive_healthy"] = _state_counter(state, "consecutive_healthy") + 1
+        updates["consecutive_healthy"] = _increment_state_counter(state, "consecutive_healthy")
     return updates
 
 
