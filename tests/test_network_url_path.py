@@ -19,7 +19,32 @@ def test_decode_safe_url_path_rejects_encoded_controls_and_backslashes(path):
         decode_safe_url_path(path)
 
 
-@pytest.mark.parametrize("path", ["/safe/%2e%2e/secret", "/safe/./item"])
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/safe/%2e%2e/secret",
+        "/safe/./item",
+        "/safe/%252e%252e/secret",
+    ],
+)
 def test_decode_safe_url_path_rejects_dot_segments_after_decoding(path):
     with pytest.raises(ValueError, match="dot segments"):
         decode_safe_url_path(path)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/safe%252Fadmin",
+        "/safe/%255Csecret",
+        "/safe/%250Aheader",
+    ],
+)
+def test_decode_safe_url_path_rejects_nested_encoded_boundaries(path):
+    with pytest.raises(ValueError, match="unsafe encoded characters|encoded slash"):
+        decode_safe_url_path(path)
+
+
+def test_decode_safe_url_path_bounds_direct_callers():
+    with pytest.raises(ValueError, match="at most 4096"):
+        decode_safe_url_path("/" + "a" * 4096)

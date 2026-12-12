@@ -10,6 +10,7 @@ from urllib.parse import unquote
 _MAX_DNS_NAME = 253
 _MAX_DNS_LABEL = 63
 _MAX_ZONE_ID = 64
+_MAX_URL_PATH_CHARS = 4096
 _HEX_DIGITS = frozenset(string.hexdigits)
 _INVALID_PERCENT_ESCAPE = re.compile(r"%(?![0-9A-Fa-f]{2})")
 
@@ -18,21 +19,30 @@ def decode_safe_url_path(path: object, *, field: str = "url") -> str:
     """Decode a URL path only when its percent encoding is unambiguous and safe."""
     if not isinstance(path, str):
         raise ValueError(f"{field} path must be text")
+    if len(path) > _MAX_URL_PATH_CHARS:
+        raise ValueError(f"{field} path must be at most {_MAX_URL_PATH_CHARS} characters")
     if _INVALID_PERCENT_ESCAPE.search(path):
         raise ValueError(f"{field} path contains invalid percent encoding")
-    if "%2f" in path.lower():
-        raise ValueError(f"{field} path must not contain encoded slash separators")
-    try:
-        decoded = unquote(path, errors="strict")
-    except UnicodeDecodeError as exc:
-        raise ValueError(f"{field} path contains invalid UTF-8 percent encoding") from exc
-    if "\\" in decoded or any(
-        unicodedata.category(ch) in {"Cc", "Cf", "Cs"} for ch in decoded
-    ):
-        raise ValueError(f"{field} path contains unsafe encoded characters")
-    if any(segment in {".", ".."} for segment in decoded.split("/")):
-        raise ValueError(f"{field} path must not contain dot segments")
-    return decoded
+    current = path
+    first_decoded: str | None = None
+    while True:
+        if "%2f" in current.lower():
+            raise ValueError(f"{field} path must not contain encoded slash separators")
+        try:
+            decoded = unquote(current, errors="strict")
+        except UnicodeDecodeError as exc:
+            raise ValueError(f"{field} path contains invalid UTF-8 percent encoding") from exc
+        if "\\" in decoded or any(
+            unicodedata.category(ch) in {"Cc", "Cf", "Cs"} for ch in decoded
+        ):
+            raise ValueError(f"{field} path contains unsafe encoded characters")
+        if any(segment in {".", ".."} for segment in decoded.split("/")):
+            raise ValueError(f"{field} path must not contain dot segments")
+        if first_decoded is None:
+            first_decoded = decoded
+        if decoded == current:
+            return first_decoded
+        current = decoded
 
 
 def _valid_ip_literal(hostname: str) -> bool:
