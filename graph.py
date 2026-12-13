@@ -626,23 +626,11 @@ def decision_node(state: AgentState) -> dict:
     updates: dict = {"messages": new_repairs + [persisted_response]}
     if tool_names:
         console.print(f"{LOG_DECISION} tools={tool_names} -> [C] (iter {iteration+1})")
-        if response_text and "play_tts_punishment" not in tool_names:
-            console.print(f"{LOG_DECISION} ▶ {response_text[:100]}")
-            from tools import play_tts_punishment
-            try:
-                play_tts_punishment.invoke({"text": response_text})
-            except Exception:  # noqa: BLE001
-                pass
         updates["react_iterations"] = iteration + 1
     else:
         console.print(f"{LOG_DECISION} verdict=done -> END (total iters={iteration})")
         if response_text:
             console.print(f"{LOG_DECISION} {response_text[:100]}")
-            from tools import play_tts_punishment
-            try:
-                play_tts_punishment.invoke({"text": response_text})
-            except Exception:  # noqa: BLE001
-                pass
         updates["react_iterations"] = 0
     if len(raw_messages) >= SUMMARIZE_THRESHOLD and iteration == 0:
         summarize_result = _summarize_messages(raw_messages, state)
