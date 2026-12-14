@@ -21,11 +21,11 @@ def decode_safe_url_path(path: object, *, field: str = "url") -> str:
         raise ValueError(f"{field} path must be text")
     if len(path) > _MAX_URL_PATH_CHARS:
         raise ValueError(f"{field} path must be at most {_MAX_URL_PATH_CHARS} characters")
-    if _INVALID_PERCENT_ESCAPE.search(path):
-        raise ValueError(f"{field} path contains invalid percent encoding")
     current = path
     first_decoded: str | None = None
     while True:
+        if _INVALID_PERCENT_ESCAPE.search(current):
+            raise ValueError(f"{field} path contains invalid percent encoding")
         if "%2f" in current.lower():
             raise ValueError(f"{field} path must not contain encoded slash separators")
         try:
