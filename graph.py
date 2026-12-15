@@ -535,9 +535,9 @@ def _reorder_and_repair(messages: list[BaseMessage]) -> tuple[list[BaseMessage],
         if not isinstance(msg, AIMessage) or not isinstance(tool_calls, (list, tuple)):
             result.append(msg)
             continue
-        normalized_calls = list(tool_calls)
-        calls_changed = False
-        for index, tc in enumerate(tool_calls[:_MAX_TOOL_CALLS]):
+        normalized_calls = list(tool_calls[:_MAX_TOOL_CALLS])
+        calls_changed = len(tool_calls) > _MAX_TOOL_CALLS
+        for index, tc in enumerate(normalized_calls):
             if not isinstance(tc, dict):
                 continue
             id_key = "id" if tc.get("id") else "tool_call_id"
@@ -552,7 +552,7 @@ def _reorder_and_repair(messages: list[BaseMessage]) -> tuple[list[BaseMessage],
             msg.model_copy(update={"tool_calls": normalized_calls}) if calls_changed else msg
         )
         result.append(normalized_msg)
-        for tc in normalized_calls[:_MAX_TOOL_CALLS]:
+        for tc in normalized_calls:
             if not isinstance(tc, dict):
                 continue
             tc_id = tc.get("id") or tc.get("tool_call_id")

@@ -173,6 +173,20 @@ def test_repair_skips_malformed_persisted_tool_calls_without_crashing():
     assert repairs == []
 
 
+def test_repair_bounds_persisted_tool_calls_before_reusing_model_context():
+    tool_calls = [
+        {"id": f"call-{index}", "name": "observe_camera", "args": {}}
+        for index in range(graph._MAX_TOOL_CALLS + 1)
+    ]
+    message = AIMessage(content="", tool_calls=tool_calls)
+
+    ordered, repairs = graph._reorder_and_repair([message])
+
+    assert len(ordered[0].tool_calls) == graph._MAX_TOOL_CALLS
+    assert len(repairs) == graph._MAX_TOOL_CALLS
+    assert all(repair.tool_call_id != f"call-{graph._MAX_TOOL_CALLS}" for repair in repairs)
+
+
 def test_repair_keeps_first_persisted_response_for_duplicate_tool_call_id():
     call = AIMessage(
         content="",
