@@ -157,6 +157,12 @@ def _validate_frame(frame: object) -> np.ndarray:
         raise ValueError("camera frame has invalid dimensions")
     if frame.ndim == 3 and frame.shape[2] not in (1, 3, 4):
         raise ValueError("camera frame has unsupported channel count")
+    if not np.issubdtype(frame.dtype, np.number) or np.issubdtype(
+        frame.dtype, np.complexfloating
+    ):
+        raise ValueError("camera frame must contain real numeric pixels")
+    if np.issubdtype(frame.dtype, np.floating) and not np.isfinite(frame).all():
+        raise ValueError("camera frame contains non-finite pixels")
     return frame
 
 

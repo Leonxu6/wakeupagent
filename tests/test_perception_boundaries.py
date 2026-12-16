@@ -92,6 +92,20 @@ def test_validate_frame_rejects_invalid_shapes(frame):
         perception._validate_frame(frame)
 
 
+@pytest.mark.parametrize(
+    "frame",
+    [
+        np.full((2, 2, 3), "pixel", dtype=object),
+        np.ones((2, 2, 3), dtype=np.complex64),
+        np.full((2, 2, 3), np.nan),
+        np.full((2, 2, 3), np.inf),
+    ],
+)
+def test_validate_frame_rejects_unsupported_or_nonfinite_pixels(frame):
+    with pytest.raises(ValueError, match="camera frame"):
+        perception._validate_frame(frame)
+
+
 def test_clean_text_normalizes_controls_and_bounds_output():
     text = perception._clean_text("  person\nreading\u202etext  ", field="camera description", limit=12)
     assert text == "person readi"
