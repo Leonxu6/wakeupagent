@@ -535,19 +535,31 @@ def _reorder_and_repair(messages: list[BaseMessage]) -> tuple[list[BaseMessage],
         if not isinstance(msg, AIMessage) or not isinstance(tool_calls, (list, tuple)):
             result.append(msg)
             continue
-        normalized_calls = list(tool_calls[:_MAX_TOOL_CALLS])
+        normalized_calls = []
         calls_changed = len(tool_calls) > _MAX_TOOL_CALLS
-        for index, tc in enumerate(normalized_calls):
+        seen_call_ids: set[str] = set()
+        for tc in tool_calls[:_MAX_TOOL_CALLS]:
             if not isinstance(tc, dict):
+                calls_changed = True
                 continue
             id_key = "id" if tc.get("id") else "tool_call_id"
             raw_tc_id = tc.get(id_key)
             if not isinstance(raw_tc_id, str):
+                calls_changed = True
                 continue
             tc_id = single_line_text(raw_tc_id, limit=_MAX_TOOL_CALL_ID)
-            if tc_id and tc_id != raw_tc_id:
-                normalized_calls[index] = {**tc, id_key: tc_id}
+            candidate = tc if tc_id == raw_tc_id else {**tc, id_key: tc_id}
+            try:
+                _validated_tool_call_names([candidate])
+            except ValueError:
                 calls_changed = True
+                continue
+            if tc_id in seen_call_ids:
+                calls_changed = True
+                continue
+            seen_call_ids.add(tc_id)
+            normalized_calls.append(candidate)
+            calls_changed = calls_changed or candidate is not tc
         normalized_msg = (
             msg.model_copy(update={"tool_calls": normalized_calls}) if calls_changed else msg
         )

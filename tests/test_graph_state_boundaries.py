@@ -169,7 +169,9 @@ def test_repair_skips_malformed_persisted_tool_calls_without_crashing():
 
     ordered, repairs = graph._reorder_and_repair([message])
 
-    assert ordered == [message]
+    assert len(ordered) == 1
+    assert ordered[0].tool_calls == []
+    assert message.tool_calls == [None, {"id": 123, "name": "observe_camera"}]
     assert repairs == []
 
 
@@ -237,3 +239,26 @@ def test_repair_normalizes_persisted_call_ids_without_mutating_history():
     assert ordered[1] is response
     assert call.tool_calls[0]["id"] == "call-1\u200b"
     assert repairs == []
+
+
+def test_repair_drops_duplicate_and_malformed_persisted_calls():
+    cyclic_args = {}
+    cyclic_args["self"] = cyclic_args
+    call = AIMessage(
+        content="",
+        tool_calls=[
+            {"id": "call-1", "name": "observe_camera", "args": {}},
+            {"id": "call-1", "name": "observe_camera", "args": {}},
+        ],
+    )
+    call.tool_calls.extend(
+        [
+            {"id": "call-2", "name": "removed_tool", "args": {}},
+            {"id": "call-3", "name": "observe_camera", "args": cyclic_args},
+        ]
+    )
+
+    ordered, repairs = graph._reorder_and_repair([call])
+
+    assert [item["id"] for item in ordered[0].tool_calls] == ["call-1"]
+    assert [repair.tool_call_id for repair in repairs] == ["call-1"]
