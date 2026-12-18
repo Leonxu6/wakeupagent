@@ -262,3 +262,24 @@ def test_repair_drops_duplicate_and_malformed_persisted_calls():
 
     assert [item["id"] for item in ordered[0].tool_calls] == ["call-1"]
     assert [repair.tool_call_id for repair in repairs] == ["call-1"]
+
+
+def test_repair_drops_tool_call_ids_reused_by_later_ai_messages():
+    first_call = AIMessage(
+        content="",
+        tool_calls=[{"id": "call-1", "name": "observe_camera", "args": {}}],
+    )
+    response = ToolMessage(content="observation", tool_call_id="call-1")
+    replayed_call = AIMessage(
+        content="stale replay",
+        tool_calls=[{"id": "call-1", "name": "observe_camera", "args": {}}],
+    )
+
+    ordered, repairs = graph._reorder_and_repair([first_call, response, replayed_call])
+
+    assert ordered[0] is first_call
+    assert ordered[1] is response
+    assert ordered[2].content == "stale replay"
+    assert ordered[2].tool_calls == []
+    assert replayed_call.tool_calls[0]["id"] == "call-1"
+    assert repairs == []

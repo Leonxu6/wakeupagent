@@ -528,6 +528,7 @@ def _reorder_and_repair(messages: list[BaseMessage]) -> tuple[list[BaseMessage],
     result: list[BaseMessage] = []
     new_repairs: list[ToolMessage] = []
     placed_ids: set[str] = set()
+    seen_call_ids: set[str] = set()
     for msg in messages:
         if isinstance(msg, ToolMessage):
             continue
@@ -537,7 +538,6 @@ def _reorder_and_repair(messages: list[BaseMessage]) -> tuple[list[BaseMessage],
             continue
         normalized_calls = []
         calls_changed = len(tool_calls) > _MAX_TOOL_CALLS
-        seen_call_ids: set[str] = set()
         for tc in tool_calls[:_MAX_TOOL_CALLS]:
             if not isinstance(tc, dict):
                 calls_changed = True
