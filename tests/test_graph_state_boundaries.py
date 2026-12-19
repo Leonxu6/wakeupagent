@@ -225,6 +225,41 @@ def test_repair_normalizes_persisted_response_ids_and_logs_safe_text(monkeypatch
     assert "\u200b" not in logs[0]
 
 
+def test_repair_normalizes_and_bounds_persisted_tool_response_content():
+    call = AIMessage(
+        content="",
+        tool_calls=[{"id": "call-1", "name": "observe_camera", "args": {}}],
+    )
+    response = ToolMessage(
+        content=" first\nsecond\u200b " + ("x" * graph._MAX_TOOL_RESPONSE_TEXT),
+        tool_call_id="call-1",
+    )
+
+    ordered, repairs = graph._reorder_and_repair([call, response])
+
+    assert ordered[0] is call
+    assert ordered[1] is not response
+    assert ordered[1].content.startswith("first second ")
+    assert "\n" not in ordered[1].content
+    assert "\u200b" not in ordered[1].content
+    assert len(ordered[1].content) == graph._MAX_TOOL_RESPONSE_TEXT
+    assert repairs == []
+
+
+def test_repair_ignores_empty_tool_response_before_valid_duplicate():
+    call = AIMessage(
+        content="",
+        tool_calls=[{"id": "call-1", "name": "observe_camera", "args": {}}],
+    )
+    empty = ToolMessage(content=[{"type": "image", "url": "ignored"}], tool_call_id="call-1")
+    valid = ToolMessage(content="camera unavailable", tool_call_id="call-1")
+
+    ordered, repairs = graph._reorder_and_repair([call, empty, valid])
+
+    assert ordered == [call, valid]
+    assert repairs == []
+
+
 def test_repair_normalizes_persisted_call_ids_without_mutating_history():
     call = AIMessage(
         content="",

@@ -58,6 +58,7 @@ _MAX_TOOL_CALLS = 20
 _MAX_EXECUTABLE_TOOL_CALLS = 1
 _MAX_TOOL_NAME = 80
 _MAX_TOOL_CALL_ID = 200
+_MAX_TOOL_RESPONSE_TEXT = 5_000
 _MAX_TOOL_ARGUMENT_BYTES = 20_000
 _MAX_TOOL_ARGUMENT_DEPTH = 32
 _MAX_TOOL_ARGUMENT_NODES = 2_000
@@ -514,10 +515,19 @@ def _reorder_and_repair(messages: list[BaseMessage]) -> tuple[list[BaseMessage],
         response_id = single_line_text(raw_response_id, limit=_MAX_TOOL_CALL_ID)
         if not response_id:
             continue
+        response_text = model_text(
+            getattr(message, "content", None),
+            limit=_MAX_TOOL_RESPONSE_TEXT,
+            block_limit=20,
+        )
+        if not response_text:
+            continue
         normalized_message = (
             message
-            if response_id == raw_response_id
-            else message.model_copy(update={"tool_call_id": response_id})
+            if response_id == raw_response_id and response_text == message.content
+            else message.model_copy(
+                update={"tool_call_id": response_id, "content": response_text}
+            )
         )
         if response_id in tool_response_map:
             duplicate_response_ids.add(response_id)
