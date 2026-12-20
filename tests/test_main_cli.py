@@ -1,8 +1,11 @@
 import unittest
+from io import StringIO
 from types import SimpleNamespace
 from unittest.mock import patch
 
 import main
+from diagnostics import Check
+from rich.console import Console
 
 
 class MainCliTests(unittest.TestCase):
@@ -38,6 +41,18 @@ class MainCliTests(unittest.TestCase):
         check.assert_called_once_with(json_report=True)
         perception.assert_not_called()
         graph.assert_not_called()
+
+    def test_machine_readable_checks_do_not_wrap_on_narrow_consoles(self):
+        output = StringIO()
+        narrow_console = Console(file=output, width=30, force_terminal=False)
+        checks = [Check("runtime", True, "x" * 100)]
+
+        with patch.object(main, "console", narrow_console), \
+             patch("diagnostics.collect_checks", return_value=checks):
+            status = main.run_check_mode(json_report=True)
+
+        self.assertEqual(status, 0)
+        self.assertEqual(output.getvalue().count("\n"), 1)
 
     def test_graph_mode_runs_only_graph(self):
         with patch.object(main, "run_graph_mode") as graph, patch.object(main, "run_perception_mode") as perception:

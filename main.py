@@ -161,7 +161,7 @@ def run_check_mode(*, json_output: bool = False, json_report: bool = False) -> i
         rendered = format_checks_json(checks)
     else:
         rendered = format_checks(checks)
-    console.print(rendered, markup=False)
+    console.print(rendered, markup=False, soft_wrap=json_output or json_report)
     return diagnostics_exit_code(checks)
 
 
