@@ -456,6 +456,9 @@ def perception_node(state: AgentState) -> dict:
         console.print(f"{LOG_PERCEPTION} rejected malformed observation health flags")
         return {"should_escalate": False}
     vision_text = single_line_text(state.get("current_vision_text", ""), limit=_MAX_VISION_TEXT)
+    if not vision_text:
+        console.print(f"{LOG_PERCEPTION} rejected empty observation text")
+        return {"should_escalate": False}
     timestamp = single_line_text(state.get("timestamp", ""), limit=_MAX_TIMESTAMP_TEXT)
     if not timestamp:
         timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")

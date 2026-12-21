@@ -62,6 +62,24 @@ def test_perception_rejects_contradictory_health_flags_without_updating_metrics(
     assert result == {"should_escalate": False}
 
 
+@pytest.mark.parametrize("vision_text", ["", "   ", None, ["structured"]])
+def test_perception_rejects_empty_or_non_text_observations_without_updating_metrics(
+    vision_text,
+):
+    result = graph.perception_node(
+        {
+            "current_vision_text": vision_text,
+            "timestamp": "2026-12-21 17:00:00",
+            "healthy": False,
+            "should_escalate": True,
+            "unhealthy_count": 2,
+            "consecutive_healthy": 4,
+        }
+    )
+
+    assert result == {"should_escalate": False}
+
+
 def test_perception_normalizes_persisted_display_fields():
     result = graph.perception_node(
         {
