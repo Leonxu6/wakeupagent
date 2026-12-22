@@ -123,8 +123,8 @@ def _directory_check(name: str, path: Path) -> Check:
         return Check(name, False, f"unreadable: {path} ({exc})")
     if not stat.S_ISDIR(metadata.st_mode):
         return Check(name, False, f"not a directory: {path}")
-    if not os.access(path, os.W_OK):
-        return Check(name, False, f"not writable: {path}")
+    if not os.access(path, os.W_OK | os.X_OK):
+        return Check(name, False, f"not writable and searchable: {path}")
     return Check(name, True, str(path))
 
 
@@ -144,8 +144,8 @@ def _creatable_directory_check(name: str, path: Path) -> Check:
             return Check(name, False, f"unreadable: {candidate} ({exc})")
     if not stat.S_ISDIR(metadata.st_mode):
         return Check(name, False, f"not a directory: {candidate}")
-    if not os.access(candidate, os.W_OK):
-        return Check(name, False, f"not writable: {candidate}")
+    if not os.access(candidate, os.W_OK | os.X_OK):
+        return Check(name, False, f"not writable and searchable: {candidate}")
     return Check(name, True, f"{path} (creatable)")
 
 

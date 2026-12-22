@@ -22,6 +22,19 @@ class DiagnosticDirectoryPermissionTests(unittest.TestCase):
                 check = diagnostics._directory_check("state", path)
         self.assertTrue(check.ok)
 
+    def test_directory_check_requires_search_permission(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)
+
+            def access(_path, mode):
+                return mode == diagnostics.os.W_OK
+
+            with patch("diagnostics.os.access", side_effect=access):
+                check = diagnostics._directory_check("state", path)
+
+        self.assertFalse(check.ok)
+        self.assertIn("searchable", check.detail)
+
 
 if __name__ == "__main__":
     unittest.main()
