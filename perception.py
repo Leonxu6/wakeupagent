@@ -484,7 +484,7 @@ def query_moondream(frame_bgr: np.ndarray) -> str:
         raise
     except Exception as exc:  # noqa: BLE001
         console.print(f"{LOG_A} moondream unavailable ({exc.__class__.__name__})")
-        return "moondream unavailable"
+        raise RuntimeError("moondream perception failed") from None
     finally:
         if fd >= 0:
             os.close(fd)

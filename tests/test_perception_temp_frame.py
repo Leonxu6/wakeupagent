@@ -2,6 +2,7 @@ import os
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 import perception
 
@@ -44,7 +45,7 @@ def test_moondream_writes_encoded_frame_through_original_descriptor(monkeypatch)
     assert not seen["path"].exists()
 
 
-def test_moondream_closes_and_removes_temp_file_when_encoding_fails(monkeypatch):
+def test_moondream_raises_and_removes_temp_file_when_encoding_fails(monkeypatch):
     created = {}
     real_mkstemp = perception.tempfile.mkstemp
 
@@ -58,9 +59,9 @@ def test_moondream_closes_and_removes_temp_file_when_encoding_fails(monkeypatch)
     monkeypatch.setattr(perception.cv2, "imencode", lambda *args: (False, None))
     monkeypatch.setattr(perception.tempfile, "mkstemp", recording_mkstemp)
 
-    result = perception.query_moondream(np.zeros((2, 2, 3), dtype=np.uint8))
+    with pytest.raises(RuntimeError, match="moondream perception failed"):
+        perception.query_moondream(np.zeros((2, 2, 3), dtype=np.uint8))
 
-    assert result == "moondream unavailable"
     assert not created["path"].exists()
     try:
         os.fstat(created["fd"])
@@ -68,3 +69,29 @@ def test_moondream_closes_and_removes_temp_file_when_encoding_fails(monkeypatch)
         pass
     else:
         raise AssertionError("temporary frame descriptor remained open")
+
+
+def test_moondream_backend_failure_is_sanitized_and_not_returned_as_observation(monkeypatch):
+    seen = {}
+
+    class Client:
+        def generate(self, *, model, prompt, images):
+            seen["path"] = Path(images[0])
+            raise ConnectionError("private backend details")
+
+    monkeypatch.setattr(perception.cv2, "resize", lambda frame, size: frame)
+    monkeypatch.setattr(
+        perception.cv2,
+        "imencode",
+        lambda extension, frame, options: (
+            True,
+            np.frombuffer(b"synthetic-jpeg", dtype=np.uint8),
+        ),
+    )
+    monkeypatch.setattr(perception, "_ollama_client", Client())
+
+    with pytest.raises(RuntimeError, match="moondream perception failed") as raised:
+        perception.query_moondream(np.zeros((2, 2, 3), dtype=np.uint8))
+
+    assert "private backend details" not in str(raised.value)
+    assert not seen["path"].exists()
