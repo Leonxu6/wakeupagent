@@ -1,10 +1,46 @@
 import os
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
 import perception
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        SimpleNamespace(),
+        SimpleNamespace(response=None),
+        SimpleNamespace(response=17),
+        SimpleNamespace(response=" \t\n"),
+    ],
+    ids=["missing", "null", "non-text", "whitespace"],
+)
+def test_invalid_moondream_response_never_reaches_classifier(monkeypatch, response):
+    seen = {}
+
+    def generate(**kwargs):
+        seen["path"] = Path(kwargs["images"][0])
+        return response
+
+    def unexpected_classification(*args):
+        pytest.fail("an invalid vision response must not be classified")
+
+    monkeypatch.setattr(perception, "_ollama_client", SimpleNamespace(generate=generate))
+    monkeypatch.setattr(perception, "classify_behavior", unexpected_classification)
+    monkeypatch.setattr(perception, "_stop_event", perception.threading.Event())
+    monkeypatch.setattr(perception, "_session_generation", 0)
+
+    with pytest.raises(ValueError, match="camera description"):
+        perception._analyze_snapshot(
+            np.zeros((2, 2, 3), dtype=np.uint8),
+            get_context=None,
+            session_generation=0,
+        )
+
+    assert not seen["path"].exists()
 
 
 def test_moondream_writes_encoded_frame_through_original_descriptor(monkeypatch):

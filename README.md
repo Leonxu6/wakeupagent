@@ -36,6 +36,8 @@ flowchart TD
 
 The capture interval defaults to 30 seconds. A keyword shortcut identifies explicit recreational descriptions when no recent context is available; otherwise Qwen uses the observation and bounded context to distinguish distraction from planned activity. Unclear classifier output or classifier failure defaults to no escalation.
 
+A missing, blank, or invalid vision description skips the scan before classification; it does not count as a healthy observation.
+
 The graph separates daily reset, perception, decision, and execution. It limits decision iterations, compacts message history, and repairs unmatched tool-call records before reuse. Daily reports and summaries can also invoke the cloud model; skipping an escalation is not a guarantee of zero cloud requests.
 
 ### Engineering details to inspect

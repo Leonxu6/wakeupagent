@@ -476,9 +476,7 @@ def query_moondream(frame_bgr: np.ndarray) -> str:
             prompt=MOONDREAM_PROMPT,
             images=[tmp_path],
         )
-        raw = getattr(response, "response", "")
-        if not isinstance(raw, str) or not raw.strip():
-            return "no activity"
+        raw = getattr(response, "response", None)
         return _clean_text(raw, field="camera description", limit=_MAX_DESCRIPTION_CHARS)
     except ValueError:
         raise
