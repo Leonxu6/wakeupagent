@@ -99,7 +99,7 @@ def _record_stream_update(update: object, history: ContextHistory) -> None:
             history.add_decision(text)
 
 
-def run_perception_mode():
+def run_perception_mode() -> int:
     from perception import run_perception_loop
     from graph import build_graph
 
@@ -124,7 +124,7 @@ def run_perception_mode():
     def get_context() -> str:
         return history.render(recent=10)
 
-    run_perception_loop(state_callback=on_vision, get_context=get_context)
+    return run_perception_loop(state_callback=on_vision, get_context=get_context)
 
 
 def run_graph_mode():
@@ -192,9 +192,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.graph:
         run_graph_mode()
-    else:
-        run_perception_mode()
-    return 0
+        return 0
+    return run_perception_mode()
 
 
 if __name__ == "__main__":

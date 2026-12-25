@@ -628,7 +628,7 @@ def _analyze_snapshot(
     return text, is_healthy, should_escalate, moondream_elapsed
 
 
-def run_perception_loop(state_callback=None, get_context=None):
+def run_perception_loop(state_callback=None, get_context=None) -> int:
     _clear_latest_frame()
     _stop_event.set()
     session_generation = _begin_perception_session()
@@ -639,7 +639,7 @@ def run_perception_loop(state_callback=None, get_context=None):
             model_assets.append(_read_runtime_model_asset(p))
         except (OSError, ValueError) as exc:
             console.print(f"{LOG_A} invalid model: {name} ({exc.__class__.__name__})")
-            return
+            return 1
     pose_model_asset, gesture_model_asset = model_assets
 
     _stop_event.clear()
@@ -648,7 +648,7 @@ def run_perception_loop(state_callback=None, get_context=None):
     try:
         if not cap.isOpened():
             console.print(f"{LOG_A} cannot open camera")
-            return
+            return 1
         return _run_open_camera(
             cap,
             state_callback=state_callback,
@@ -673,7 +673,7 @@ def _run_open_camera(
     session_generation: int,
     pose_model_asset: bytes,
     gesture_model_asset: bytes,
-):
+) -> int:
     cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
     cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
 
@@ -741,7 +741,7 @@ def _run_open_camera(
             ret, frame = cap.read()
             if not ret:
                 console.print(f"{LOG_A} camera read failed")
-                break
+                return 1
             raw_frame = frame.copy()
             _store_latest_frame(raw_frame)
             fh, fw    = frame.shape[:2]
@@ -809,6 +809,8 @@ def _run_open_camera(
                 console.print(f"{LOG_A} quit")
                 _stop_event.set()
                 break
+    return 0
+
 
 if __name__ == "__main__":
-    run_perception_loop()
+    raise SystemExit(run_perception_loop())

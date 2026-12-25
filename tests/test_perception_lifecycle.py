@@ -1,5 +1,8 @@
 """Perception sessions own their camera handle and stop signal."""
 
+from contextlib import nullcontext
+from types import SimpleNamespace
+
 import pytest
 import numpy as np
 
@@ -37,7 +40,7 @@ def test_failed_camera_open_releases_handle_and_signals_stop(monkeypatch):
     destroyed = _install_runtime_stubs(monkeypatch, capture)
     perception._stop_event.set()
 
-    perception.run_perception_loop()
+    assert perception.run_perception_loop() == 1
 
     assert capture.released is True
     assert destroyed == [True]
@@ -109,9 +112,29 @@ def test_session_discards_stale_frame_before_model_validation(tmp_path, monkeypa
     monkeypatch.setattr(perception, "_POSE_MODEL", tmp_path / "missing.task")
     monkeypatch.setattr(perception, "_latest_raw_frame", object())
 
-    perception.run_perception_loop()
+    assert perception.run_perception_loop() == 1
 
     assert perception.get_latest_frame() is None
+    assert perception._stop_event.is_set()
+
+
+def test_failed_frame_read_propagates_failure_and_cleans_up(monkeypatch):
+    class UnreadableCapture(_Capture):
+        def set(self, prop, value):
+            return True
+
+        def read(self):
+            return False, None
+
+    capture = UnreadableCapture(opened=True)
+    destroyed = _install_runtime_stubs(monkeypatch, capture)
+    detector = SimpleNamespace(create_from_options=lambda options: nullcontext())
+    monkeypatch.setattr(perception, "PoseLandmarker", detector)
+    monkeypatch.setattr(perception, "GestureRecognizer", detector)
+
+    assert perception.run_perception_loop() == 1
+    assert capture.released
+    assert destroyed == [True]
     assert perception._stop_event.is_set()
 
 

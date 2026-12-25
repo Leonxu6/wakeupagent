@@ -62,11 +62,16 @@ class MainCliTests(unittest.TestCase):
         perception.assert_not_called()
 
     def test_default_mode_starts_perception(self):
-        with patch.object(main, "run_graph_mode") as graph, patch.object(main, "run_perception_mode") as perception:
+        with patch.object(main, "run_graph_mode") as graph, \
+             patch.object(main, "run_perception_mode", return_value=0) as perception:
             status = main.main([])
         self.assertEqual(status, 0)
         perception.assert_called_once_with()
         graph.assert_not_called()
+
+    def test_default_mode_propagates_camera_failure_exit_status(self):
+        with patch.object(main, "run_perception_mode", return_value=1):
+            self.assertEqual(main.main([]), 1)
 
     def test_modes_are_mutually_exclusive(self):
         parser = main.build_parser()

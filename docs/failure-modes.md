@@ -44,6 +44,10 @@ session clears any cached frame and keeps the shared stop signal set. Camera
 observation tools therefore cancel immediately instead of waiting for a capture
 from a session that never started.
 
+Both live entry points (`main.py` and `perception.py`) exit with status 1 when
+a required model asset cannot be loaded, the camera cannot be opened, or a
+frame read fails. A normal stop such as pressing `q` or Escape exits with 0.
+
 Each perception start also receives a monotonically increasing session generation.
 Background model work checks the same generation before description, context
 collection, classification, UI publication, and callback delivery. This prevents
