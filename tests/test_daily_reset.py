@@ -1,5 +1,6 @@
 import unittest
 from datetime import date
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from langchain_core.messages import HumanMessage, RemoveMessage
@@ -12,6 +13,32 @@ class FixedDate(date):
     @classmethod
     def today(cls):
         return cls(2026, 8, 1)
+
+
+def test_failed_report_does_not_claim_date_before_replayed_checkpoint(tmp_path, monkeypatch):
+    path = tmp_path / "daily.md"
+    monkeypatch.setattr(graph, "DAILY_REPORT_PATH", str(path))
+    monkeypatch.setattr(graph, "date", FixedDate)
+    state = {
+        "messages": [HumanMessage(content="previous observation", id="message-1")],
+        "session_date": "2026-07-31",
+        "unhealthy_count": 2,
+    }
+    llm = SimpleNamespace()
+    monkeypatch.setattr(graph, "_get_llm_plain", lambda: llm)
+
+    def unavailable(_messages):
+        raise TimeoutError("model unavailable")
+
+    llm.invoke = unavailable
+    failed = graph.daily_reset_node(state)
+    assert failed["messages"] == []
+    assert not path.exists()
+
+    llm.invoke = lambda _messages: SimpleNamespace(content="completed report")
+    retried = graph.daily_reset_node(state)
+    assert path.read_text(encoding="utf-8") == "\n## 2026-07-31\ncompleted report\n"
+    assert [message.id for message in retried["messages"]] == ["message-1"]
 
 
 class DailyResetTests(unittest.TestCase):
@@ -132,8 +159,7 @@ class DailyResetTests(unittest.TestCase):
         with patch.object(graph, "date", FixedDate):
             result = graph.daily_reset_node(state)
 
-        fallback = graph._failed_daily_report("2026-07-31", 2)
-        save_report.assert_called_once_with(fallback, "2026-07-31")
+        save_report.assert_not_called()
         self.assertEqual(result["messages"], [])
         self.assertNotIn("conversation_summary", result)
         self.assertEqual(result["session_date"], "2026-08-01")

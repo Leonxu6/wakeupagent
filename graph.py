@@ -319,28 +319,20 @@ def daily_reset_node(state: AgentState) -> dict:
     messages = _state_messages(state)
     console.print(f"{LOG_RESET} new day detected ({session_date} → {today}), generating report...")
     report_text = _generate_daily_report(messages, session_date, state)
-    generation_failed = report_text == _failed_daily_report(
-        session_date,
-        _state_counter(state, "unhealthy_count"),
-    )
-    try:
-        _save_daily_report(report_text, session_date)
-    except Exception as exc:  # noqa: BLE001
-        # A full/read-only report target must not take the live supervisor offline.
-        # Keep raw messages so the unsaved history remains recoverable.
-        console.print(
-            f"{LOG_RESET} report save failed ({_safe_error_detail(exc)}); preserving messages"
-        )
-        delete_ops = []
+    delete_ops = []
+    if report_text is None:
+        console.print(f"{LOG_RESET} preserving messages after report generation failure")
     else:
-        console.print(f"{LOG_RESET} report saved → {DAILY_REPORT_PATH}")
-        delete_ops = (
-            []
-            if generation_failed
-            else [RemoveMessage(id=m.id) for m in messages if hasattr(m, 'id') and m.id]
-        )
-        if generation_failed:
-            console.print(f"{LOG_RESET} preserving messages after report generation failure")
+        try:
+            _save_daily_report(report_text, session_date)
+        except Exception as exc:  # noqa: BLE001
+            # Keep raw messages recoverable when the report cannot be archived.
+            console.print(
+                f"{LOG_RESET} report save failed ({_safe_error_detail(exc)}); preserving messages"
+            )
+        else:
+            console.print(f"{LOG_RESET} report saved → {DAILY_REPORT_PATH}")
+            delete_ops = [RemoveMessage(id=m.id) for m in messages if hasattr(m, 'id') and m.id]
     updates = {
         "messages": delete_ops,
         "session_date": today,
@@ -348,18 +340,14 @@ def daily_reset_node(state: AgentState) -> dict:
         "consecutive_healthy": 0,
         "react_iterations": 0,
     }
-    if not generation_failed:
+    if report_text is not None:
         updates["conversation_summary"] = report_text
     return updates
 
 
-def _failed_daily_report(date_str: str, unhealthy: int) -> str:
-    return f"{date_str}: 检测到 {unhealthy} 次需要重新聚焦的时刻，报告生成失败。"
-
-
-def _generate_daily_report(messages: list[BaseMessage], date_str: str, state: AgentState) -> str:
+def _generate_daily_report(messages: list[BaseMessage], date_str: str, state: AgentState) -> str | None:
     if not messages and not date_str:
-        return ""
+        return None
     unhealthy = _state_counter(state, "unhealthy_count")
     summary_prompt = (
         f"请用50字以内总结 {date_str} 的专注情况。"
@@ -376,7 +364,7 @@ def _generate_daily_report(messages: list[BaseMessage], date_str: str, state: Ag
         raise ValueError("daily report model response contained no usable text")
     except Exception as exc:  # noqa: BLE001
         console.print(f"{LOG_RESET} report generation failed ({_safe_error_detail(exc)})")
-        return _failed_daily_report(date_str, unhealthy)
+        return None
 
 
 def _save_daily_report(report: str, date_str: str):
